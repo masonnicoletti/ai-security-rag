@@ -39,6 +39,8 @@ A `.jsonl` file is also accepted, one question per line:
   A doc id is `atlas:` plus the ATLAS id, for example the id shown on a technique's page on
   atlas.mitre.org. To look one up by title:
   `sqlite3 data/atlas.db "SELECT doc_id, title FROM documents WHERE title LIKE '%<words>%'"`.
+  [data/MITRE_ATLAS.md](../data/MITRE_ATLAS.md) is the whole corpus as one readable file, with
+  every section headed by its doc id.
 
 If any question fails a rule, nothing is loaded and every problem is listed.
 

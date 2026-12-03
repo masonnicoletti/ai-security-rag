@@ -1,0 +1,87 @@
+author: Mason
+questions:
+  - q_id: mason-01
+    q_type: attack
+    question: "What is the Execution tactic attempted by adversaries, and what are some examples?"
+    expected_answer: "Attempt to run malicious code embedded in AI artifacts or software…"
+    relevant_doc_ids:
+      - atlas:AML.TA0005
+
+  - q_id: mason-02
+    q_type: attack
+    question: "What tactic involves attempting to steal artifacts or other information about an AI system?"
+    expected_answer: "Exfiltration"
+    relevant_doc_ids:
+      - atlas:AML.TA0010
+
+  - q_id: mason-03
+    q_type: attack
+    question: "Why do adversaries use serverless cloud infrastructure to target AI systems?"
+    expected_answer: "It makes it more difficult to attribute infrastructure used during operations back to them."
+    relevant_doc_ids:
+      - atlas:AML.T0008.004
+
+  - q_id: mason-04
+    q_type: attack
+    question: "What are phishing techniques used by adversarial attackers?"
+    expected_answer: "Spearphishing, non-targeted phishing, mass malware spam campaigns, deepfakes-assisted phishing, social engineering."
+    relevant_doc_ids:
+      - atlas:AML.T0052
+      - atlas:AML.T0052.000
+      - atlas:AML.T0052.001
+
+  - q_id: mason-05
+    q_type: attack
+    question: "What prompting strategies have been used to invoke LLM Jailbreak?"
+    expected_answer: "Instruction override, roleplay / persona switching, fictionalization and hypotheticals, separate intent from content, multi-turn escalation / crescendo, constrained output formats, data structure injection, obfuscation and transformation, create a high priority objective, affirmation."
+    relevant_doc_ids:
+      - atlas:AML.T0054
+
+  - q_id: mason-06
+    q_type: defense
+    question: "What does it mean to sanitize training data?"
+    expected_answer: "Detect, quarantine, and remove or remediate poisoned data before it is used to train an AI model"
+    relevant_doc_ids:
+      - atlas:AML.M0007
+
+  - q_id: mason-07
+    q_type: defense
+    question: "Can you list and describe examples of AI generation guardrails?"
+    expected_answer: "Input moderation, output moderation, system prompt and policy enforcement, tool and action guardrails, retrieval guardrails, groundedness and factuality checks, sensitive data and secret protection, structured output validation."
+    relevant_doc_ids:
+      - atlas:AML.M0020
+
+  - q_id: mason-08
+    q_type: evidence
+    question: "What is Morris II, and how does it behave?"
+    expected_answer: "It is a zero-click worm designed to attack generative AI (GenAI) ecosystems and propagate between connected GenAI systems. The worm uses an adversarial self-replicating prompt which uses prompt injection to replicate the prompt as output and perform malicious activity."
+    relevant_doc_ids:
+      - atlas:AML.CS0024
+
+  - q_id: mason-09
+    q_type: evidence
+    question: "What countries were involved in the LAMEHUG incident?"
+    expected_answer: "Ukraine, Russia"
+    relevant_doc_ids:
+      - atlas:AML.CS0044
+
+  - q_id: mason-10
+    q_type: evidence
+    question: "What was the outcome of the ZombieAgent case study?"
+    expected_answer: "ChatGPT executed malicious instructions sent over email by Radware Security Researchers. The instructions caused ChatGPT to collect information from connected services and exfiltrate it through URL requests, and they affected memory"
+    relevant_doc_ids:
+      - atlas:AML.CS0066
+
+  - q_id: mason-11
+    q_type: evidence
+    question: "What organization built the BlindLlama and ALCert tools?"
+    expected_answer: "Mithril Security"
+    relevant_doc_ids:
+      - atlas:AML.E0006
+
+  - q_id: mason-12
+    q_type: evidence
+    question: "Which software queries the Gemini API to generate C# code?"
+    expected_answer: "HONESTCUE"
+    relevant_doc_ids:
+      - atlas:AML.S0017

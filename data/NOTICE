@@ -13,3 +13,8 @@ descriptions, relationship text is split into separate retrievable chunks, and
 each chunk is prefixed with its object's title, ATLAS id and type. Any copy of
 data/atlas.db shared with others is a Derivative Work and must be accompanied
 by ATLAS-LICENSE and this NOTICE.
+
+data/MITRE_ATLAS.md is a human-readable copy of the same release (2026.10),
+one section per object headed by its doc_id, for team members reading the
+corpus. It reformats the YAML as markdown and is also a Derivative Work under
+the same license.

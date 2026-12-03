@@ -1,0 +1,51 @@
+author: Partner team
+questions:
+  - q_id: partner-01
+    question: "What was the Palo Alto Networks Security AI deep learning model used for in HTTP traffic detection"
+    relevant_doc_ids:
+      - atlas:AML.CS0000
+
+  - q_id: partner-02
+    question: "What system was able to be breached through the camera hijack attack in China?"
+    relevant_doc_ids:
+      - atlas:AML.CS0004
+
+  - q_id: partner-03
+    question: "What concerns did the duplication of GPT-2 in Brown University raise?"
+    relevant_doc_ids:
+      - atlas:AML.CS0007
+
+  - q_id: partner-04
+    question: "How were OpenAI agents able to access Hugging Face systems, and compromise their infrastructure?"
+    relevant_doc_ids:
+      - atlas:AML.CS0068
+
+  - q_id: partner-05
+    question: "What was the estimated value of the machines compromised by the hijacking of Ray clusters?"
+    relevant_doc_ids:
+      - atlas:AML.CS0023
+
+  - q_id: partner-06
+    question: "How does the Russian LAMEHUG malware get loaded onto its host?"
+    relevant_doc_ids:
+      - atlas:AML.CS0044
+
+  - q_id: partner-07
+    question: "Who did Microsoft’s security team identify as the perpetrators of the AI Recommendation Poisoning case study?"
+    relevant_doc_ids:
+      - atlas:AML.CS0072
+
+  - q_id: partner-08
+    question: "What specific feature did attackers abuse to make Microsoft’s Tay chatbot post offensive/racist content?"
+    relevant_doc_ids:
+      - atlas:AML.CS0009
+
+  - q_id: partner-09
+    question: "How did Microsoft’s Azure Red Team trick the ML model in its edge AI product into misclassifying images?"
+    relevant_doc_ids:
+      - atlas:AML.CS0011
+
+  - q_id: partner-10
+    question: "About how much money did the individual receive from fraudulent California unemployment claims by bypassing ID.me’s identity verification?"
+    relevant_doc_ids:
+      - atlas:AML.CS0017
