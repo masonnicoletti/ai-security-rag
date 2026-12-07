@@ -47,7 +47,8 @@ Use the project venv (`.venv/`, Python 3.13, pinned in `requirements.txt`).
 .venv/bin/python -m rag.generate "question" [-k 5] [--echo]   # cited answer; echo mode if LLM_BASE_URL is unset
 .venv/bin/python -m rag.evaluate load          # eval/questions_*.yaml|jsonl -> eval_questions, eval_relevance
 .venv/bin/python -m rag.evaluate retrieval [--with-partner]   # -> docs/eval_retrieval.md
-.venv/bin/python -m rag.evaluate answers [--with-partner]     # -> docs/eval_answers_*, docs/eval_spotcheck_*
+.venv/bin/python -m rag.evaluate answers [--with-partner] [--judge-model M]  # -> docs/eval_answers_*, docs/eval_spotcheck_*
+# LLM: local Ollama (README "Local model"); LLM_BASE_URL=http://localhost:11434/v1, LLM_JUDGE_MODEL = judge
 .venv/bin/python -m rag.chunk --rebuild        # replace this config's chunks AND delete their embeddings/index rows
 ```
 
