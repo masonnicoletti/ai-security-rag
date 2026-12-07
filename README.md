@@ -37,7 +37,8 @@ python3 -m venv .venv
 ```
 
 Generation needs an OpenAI-compatible endpoint, set as in Lab 10: `LLM_BASE_URL`, `LLM_API_KEY`,
-`LLM_MODEL`. Without `LLM_BASE_URL`, `rag.generate` runs in echo mode and prints the prompt.
+`LLM_MODEL`. We use a local Ollama server (next section). Without `LLM_BASE_URL`, `rag.generate`
+runs in echo mode and prints the prompt.
 
 ### Local model (Ollama)
 
@@ -162,14 +163,19 @@ are from one laptop run; re-run `rag.bench` on your machine.
 its `doc_id`, followed by the question. The model is told to answer only from those sources, cite
 them by number, and say so when they do not contain the answer. `rag.generate` then maps each
 `[n]` back to its chunk and document, so a citation can only name a document that was retrieved;
-a number that matches no source is reported as an invalid citation. No framework is used.
+a number that matches no source is reported as an invalid citation. No framework is used. The
+model is `qwen2.5:7b-instruct` running locally in Ollama at temperature 0. No course endpoint was
+provided, and Ollama speaks the same OpenAI-compatible API, so switching servers only means
+changing the environment variables.
 
 **Evaluation.** Questions live in `eval/questions_<author>.yaml`, written by team members, and
 are loaded into `eval_questions` and `eval_relevance`. Retrieval is scored at the document level:
 recall@k is the share of a question's labeled documents found in the top-k chunks, hit@k is whether
 at least one was found, and MRR is the mean of 1/rank of the first chunk from a labeled document.
 Several chunks from one document count once. Answers get automatic citation checks and two 0–2
-scores from an LLM judge, with a seeded sample written out for hand grading. The partner team's
+scores from an LLM judge, with a seeded sample written out for hand grading. The judge is a
+different local model (`llama3.1:8b`), so no model grades its own answers, and each report
+records both models' Ollama digests. The partner team's
 questions are a held-out set and are excluded unless `--with-partner` is passed.
 
 ## Known issues

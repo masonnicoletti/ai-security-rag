@@ -10,11 +10,12 @@ What it does
   1. Retrieves the top-k chunks with rag.search.Searcher (each hit already
      carries its source document, see Searcher.hydrate).
   2. Assembles a prompt: numbered sources [1]..[k], then the question.
-  3. Sends it to the course's OpenAI-compatible endpoint, configured with the
-     same environment variables as Lab 10:
-         LLM_BASE_URL   e.g. https://host/v1   (unset = echo mode)
+  3. Sends it to an OpenAI-compatible endpoint, configured with the same
+     environment variables as Lab 10. We use a local Ollama server (README,
+     "Local model"), since no course endpoint was provided:
+         LLM_BASE_URL   e.g. http://localhost:11434/v1   (unset = echo mode)
          LLM_API_KEY    sent as a Bearer token, never printed
-         LLM_MODEL      model name the endpoint expects
+         LLM_MODEL      model name the endpoint expects, e.g. qwen2.5:7b-instruct
   4. Reads the [n] markers in the answer and maps each back to the chunk and
      document it names. A marker with no matching source is reported as an
      invalid citation rather than silently dropped.

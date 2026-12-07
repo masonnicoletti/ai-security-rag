@@ -99,5 +99,8 @@ over (ingest uses `ON CONFLICT DO NOTHING`, so it never rewrites existing rows).
   Keep that header on new modules.
 - Evaluation questions must be written by humans who read the corpus. Don't generate them.
 - No paid LLM APIs: generation uses the course's OpenAI-compatible endpoint (`LLM_BASE_URL`,
-  `LLM_API_KEY`, `LLM_MODEL`, as in Lab 10's `micro_rag.answer`) or a local model.
+  `LLM_API_KEY`, `LLM_MODEL`, as in Lab 10's `micro_rag.answer`) or a local model. No course
+  endpoint was provided, so the team uses local Ollama: `qwen2.5:7b-instruct` for answers and
+  `llama3.1:8b` as the judge (`LLM_JUDGE_MODEL`). Ollama runs outside the repo; models live in
+  `~/.ollama/models`.
 - Corpus license: Apache-2.0 (MITRE). Keep `data/ATLAS-LICENSE` and the attribution when sharing.
