@@ -1,0 +1,9 @@
+# LaTeX build output (rebuild with: latexmk -pdf main.tex)
+*.aux
+*.log
+*.out
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.toc
+main.pdf
