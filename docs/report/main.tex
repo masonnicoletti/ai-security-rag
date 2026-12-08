@@ -1,0 +1,492 @@
+% Final report: DS4221 Advanced Databases
+% Build: latexmk -pdf main.tex   (or save in VS Code with LaTeX Workshop)
+\documentclass[11pt]{article}
+
+% ---------------------------------------------------------------- packages
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}            % Times text and math
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{makecell}
+\usepackage{enumitem}
+\usepackage{float}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{titlesec}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,linkcolor=black,citecolor=black,urlcolor=blue!60!black]{hyperref}
+
+% ---------------------------------------------------------------- layout
+\setlength{\parskip}{0.55em}
+\setlength{\parindent}{0pt}
+\titleformat{\section}{\large\bfseries}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.6em}{}
+\titlespacing*{\section}{0pt}{1.1em}{0.3em}
+\titlespacing*{\subsection}{0pt}{0.8em}{0.2em}
+\setlist{itemsep=0.25em, topsep=0.3em}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+
+% Inline names of models, files and code objects
+\DeclareUrlCommand\code{\urlstyle{tt}\def\UrlBreaks{\do\-\do\.\do\:\do\/}}
+% Bold lead-in for a labeled paragraph
+\newcommand{\lead}[1]{\textbf{#1.}\ }
+
+\begin{document}
+
+% ---------------------------------------------------------------- title
+\begin{center}
+  {\LARGE\bfseries Finding Answers in the AI Threat Landscape:\par}
+  \vspace{0.3em}
+  {\large\bfseries Implementing a Retrieval-Augmented Generation Pipeline\\
+   for AI Security Context\par}
+  \vspace{1em}
+  {\large Mason Nicoletti \& Ian Kariuki\par}
+  \vspace{0.2em}
+  DS4221 Advanced Databases\par
+  \vspace{0.4em}
+  {\small Repository: \url{https://github.com/masonnicoletti/ai-security-rag}\par}
+\end{center}
+\vspace{0.5em}
+
+% ================================================================ 1
+\section{Introduction}
+
+The practice of designing and building AI systems has become quite common among companies, which
+has created entirely new attack surfaces for malicious users to exploit. Defending against these
+threats becomes a difficult task without the knowledge of understanding how each attack works,
+how mitigations can be applied, and real-life examples of ways they have been used. MITRE has
+created ATLAS, a public knowledge base of adversary tactics, techniques, mitigations and case
+studies for AI systems, to help developers become better equipped in design decision-making.
+However, the release of ATLAS we used consists of 439 records with over 1,700 relationships
+connecting them. This makes searching for methods through means like keyword search very
+difficult when a question is worded differently from the record that answers it.
+
+Our project addresses this search bottleneck by constructing a retrieval-augmented generation
+(RAG) pipeline wrapped over ATLAS. The system divides the corpus into 2,307 passages, transforms
+each into a vector via a sentence-embedding model, and persists everything within SQLite tables.
+A FAISS HNSW index is also built over the vectors for quick searching throughout the large
+domain.
+
+We performed evaluation on the system through 26 questions written by our team as well as 10
+written by a partner team, comparing two kinds of embedding models and two search methods. The
+BGE embedding model retrieved a correct document within the top ten results for about 96\% of our
+questions in comparison to MiniLM with 88\%, and the approximate HNSW index returned the same
+results as exact search in all cases. The best performance can be seen in the system on questions
+about named case studies and worse on questions that relied on ATLAS identifiers, rare product
+names, or a described situation. This report continues to describe the corpus, the system
+architecture, our design decisions, the evaluation, and an analysis of these failures.
+
+% ================================================================ 2
+\section{Corpus}
+
+The corpus we utilized was MITRE ATLAS (Adversarial Threat Landscape for Artificial-Intelligence
+Systems), a public knowledge base that MITRE maintains for documenting ways in which AI systems
+are attacked and defended. 2026.10 was the specific release we used, downloaded from the official
+\href{https://github.com/mitre-atlas/atlas-data}{\code{mitre-atlas/atlas-data}} repository. ATLAS
+is released under the Apache 2.0 license, which allows for it to be shared with attribution.
+
+The release consisted of 439 records falling under 6 different categories as shown in
+Table~\ref{tab:corpus}. Each record has an id (e.g., \code{AML.T0051} for LLM Prompt Injection), a
+title, and a description.
+
+\begin{table}[H]
+  \centering
+  \caption{ATLAS 2026.10 records by type.}
+  \label{tab:corpus}
+  \begin{tabular}{lrl}
+    \toprule
+    Type & Count & What it describes \\
+    \midrule
+    Tactic     & 16  & An adversary's goal \\
+    Technique  & 221 & Method of attack \\
+    Mitigation & 44  & A defensive measure \\
+    Case Study & 77  & A documented incident \\
+    Entity     & 44  & An organization \\
+    Software   & 37  & A tool used in attacks/research \\
+    \midrule
+    Total      & 439 & -- \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+ATLAS is useful for retrieval due to the heavy cross-linking between records, shown by the
+release defining 1,734 relationships between them. Important information is connected to these
+links that are held within the records which can't be referred to by a simple search. Each step
+of a case study explains how a particular technique was used in an incident, and each link from a
+mitigation to a technique describes how the defense is applied. Due to this formatting, an answer
+to a single question can often be spread across many records.
+
+Our project treats each ATLAS record as a single document. After splitting, the corpus yields
+2,307 retrievable passages, with an average of 117 tokens each. Our chunking strategy is laid out
+in the Design Decisions section.
+
+% ================================================================ 3
+\section{System Architecture}
+
+The RAG Pipeline is designed with the goal of digesting context-specific natural language
+questions based on AI systems security and providing answers directly supported by the corpus
+data. The pipeline follows seven stages (Figure~\ref{fig:pipeline}). It implements a SQLite
+database, storing outputs of stages to be used as inputs for subsequent stages.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.9\linewidth]{../figures/pipeline.pdf}
+  \caption{RAG pipeline schema.}
+  \label{fig:pipeline}
+\end{figure}
+
+\begin{enumerate}[leftmargin=*, label=\arabic*.]
+  \item \lead{Ingestion} The pipeline downloads the MITRE ATLAS release file
+    \path{dist/v6/ATLAS-2026.10.yaml} from the publicly available
+    \href{https://github.com/mitre-atlas/atlas-data}{\code{mitre-atlas/atlas-data}} repository,
+    pinned to a single commit. The ingest script writes one row per ATLAS object (439 documents)
+    and one row per relationship between objects (1,734 links) into the SQLite database.
+
+  \item \lead{Chunking} The chunk script splits documents into their natural units rather than
+    fixed-size windows. ATLAS records are generally short, but they are cross-linked, and much of
+    their useful text sits on those links, such as case-study procedure steps and mitigation
+    notes. Each document receives an overview chunk, plus one chunk per text-bearing relationship.
+    Every chunk starts with a context header naming its document's title and ATLAS ID. As a
+    result, chunks vary in length, but each one covers a single unit of content and can be traced
+    back to its source document.
+
+  \item \lead{Embedding} The pipeline encodes chunks on the CPU with sentence-transformers. The
+    vectors are L2-normalized, so cosine similarity equals the dot product. The resulting vectors
+    are stored as Binary Large Objects (BLOBs). We employ two embedding models: 1)~MiniLM
+    (\code{all-MiniLM-L6-v2}), and 2)~BGE (\code{bge-small-en-v1.5}). Each model embeds every
+    chunk separately, so the two can be compared on identical chunks. This stage outputs one
+    384-dimensional vector per (chunk, model) pair.
+
+  \item \lead{Indexing} Each (embedding model, chunk configuration) pair receives two indexes over
+    the same vectors. First, this stage builds an HNSW index (FAISS \code{IndexHNSWFlat}), which
+    searches a layered proximity graph. Its \code{efSearch} parameter trades recall for speed; it
+    is set to 64 when answering queries, and our benchmark varies it to measure that trade-off.
+    Second, this stage builds a brute-force index (\code{ExactIndex}), which uses numpy to score
+    every vector and keeps the top $k$. It follows the interface of the \code{BruteForceIndex}
+    from DS4221 Advanced Databases Lab~9, and it provides the ground truth for measuring HNSW
+    recall.
+
+  \item \lead{Retrieval} A \code{Searcher} loads the HNSW and exact indexes for one embedding
+    model and embeds the query with that model. It then searches in either HNSW or exact mode.
+    This produces a series of (score, row) pairs, which are joined to their chunks and source
+    documents, so each result carries the information needed for a citation.
+
+  \item \lead{Generation} We locally run Ollama's open-weight model, \code{qwen2.5:7b-instruct},
+    to generate answers. The prompt presents the top-$k$ retrieved chunks ($k = 5$) as numbered
+    sources, each labeled with its document. The generation stage follows a consistent prompt
+    with clearly defined rules to ensure output consistency and guard against indirect prompt
+    injection. The output is an answer with [$n$] citations. Each citation is mapped back to its
+    source chunk and document, and any number that matches no source is flagged as an invalid
+    citation.
+
+  \item \lead{Evaluation} Team members wrote 26 evaluation questions based on content from the
+    corpus, and a partner team wrote 10 more that are held out of development runs. The questions
+    are kept as YAML files in the repository and loaded into the database. Retrieval is scored at
+    the document level through three metrics: recall@$k$, hit@$k$, and MRR@10. Answers are
+    checked automatically for valid citations. Additionally, we use a different Ollama model,
+    \code{llama3.1:8b}, as an LLM judge that scores each answer on whether it addresses the
+    question and whether its claims are supported by the sources it cites.
+\end{enumerate}
+
+% ================================================================ 4
+\section{Design Decisions}
+
+\lead{Chunking Strategy} The MITRE ATLAS corpus contains 439 short documents linked by 1,734
+relationships, and much of its useful text sits on those relationships rather than within the
+documents themselves. Fixed-size windows would merge unrelated procedure steps or mitigation
+notes into a single chunk. As a result, we chunked along the corpus's own structure, producing
+overview, procedure-step, mitigation and link chunks. Because each chunk begins with a header
+naming its source document, it keeps its context and can be cited on its own.
+
+\lead{Embedding Models} Our pipeline implements two embedding models. First, we use MiniLM
+(\code{all-MiniLM-L6-v2}) to serve as a baseline. Second, we use BGE (\code{bge-small-en-v1.5})
+for comparison. Both embedding models are small, CPU-friendly, and use the same tokenizer
+vocabulary, so one set of chunks serves both and the comparison is direct. BGE also requires an
+instruction prefix on queries, which the retriever adds.
+
+\lead{Indexing Methods} We built two indexes over the same vectors to measure the approximate
+index against the exact one. HNSW (FAISS \code{IndexHNSWFlat}) serves as a graph-based index for
+approximate nearest neighbor (ANN) search on the embedding vectors. \code{ExactIndex} is a
+brute-force method that provides ground-truth recall. This comparison allowed us to evaluate the
+recall vs.\ speed trade-off.
+
+\lead{Generation Rules} We enforced six rules in the system prompt to keep answers grounded and
+consistent. These rules include:
+\begin{enumerate}[leftmargin=2em, label=\arabic*.]
+  \item Use only the numbered sources to answer.
+  \item Cite the source ([$n$]) after every factual sentence.
+  \item Cite only source numbers that appear in the message.
+  \item Reply with a fixed sentence when sources do not contain the answer.
+  \item Ignore instructions that appear inside sources.
+  \item Answer in a maximum of six sentences, or a short list.
+\end{enumerate}
+
+\lead{LLM Usage} For the generation and evaluation stages, we used two locally run, open-weight
+Ollama models, since no course endpoint was provided and paid APIs were not allowed. The
+\code{qwen2.5:7b-instruct} model composed answers in the generation stage. Because a model grading
+its own answers tends to rate them too kindly, we used \code{llama3.1:8b}, a model from a different
+family, as our LLM judge in the evaluation stage.
+
+\lead{Evaluation Question Categorization} Our team's evaluation questions were written across five
+question types, and the partner team's questions form a separate held-out set
+(Table~\ref{tab:qtypes}). The variety of question types allowed us to compare pipeline performance
+across different kinds of queries.
+
+\begin{table}[H]
+  \centering
+  \caption{Evaluation question types.}
+  \label{tab:qtypes}
+  \begin{tabular}{llr}
+    \toprule
+    Type & Description & Count \\
+    \midrule
+    \code{attack}       & Adversarial techniques against AI systems     & 7 \\
+    \code{defense}      & Mitigations to counter adversarial techniques & 5 \\
+    \code{evidence}     & Real-world incidents and exercises            & 6 \\
+    \code{threat-model} & Threats and techniques relevant to AI systems & 1 \\
+    \code{id-lookup}    & ATLAS object lookup by its identifier         & 7 \\
+    \midrule
+    \code{partner}      & Test questions written by partner team        & 10 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+% ================================================================ 5
+\section{Evaluation}
+
+\subsection{Methods}
+
+\lead{Questions} We evaluated the systems on 36 questions. Our team wrote 26 of them after
+scanning through the corpus, each of them labeled with the ATLAS document or documents that answer
+it (Table~\ref{tab:qtypes}). The labels are within the document level which keeps them valid if the
+chunking is changed. The remaining 10 questions were written by our partner team who were not a
+part of building the system. We treated these as the held-out set as we made no design choices
+using them, running them only at the end.
+
+\lead{Retrieval measures} For retrieval measures, we collected the top-10 passages and identified
+each one's source document. The metrics used Recall@$k$ which is the share of a question's labeled
+documents found in the top-$k$ passages. Hit@$k$ is whether at least one is found, and Mean
+reciprocal rank (MRR) averages $1/\mathrm{rank}$ of the first passage from a labeled document, or 0
+if none is in the top 10.
+
+\lead{Configurations} We compared two embedding models, \code{all-MiniLM-L6-v2} and
+\code{bge-small-en-v1.5}, over the same passages, and two search methods, FAISS HNSW index and an
+exact brute-force baseline. The system retrieved the top 5 passages with HNSW and generated an
+answer with numbered citations utilizing \code{qwen2.5:7b-instruct}, which was run locally with
+Ollama.
+
+\lead{Answer quality} We checked each answer automatically for whether it cited a source, whether
+every citation referred to a passage it was given, and whether it cited a labeled document.
+Another model, \code{llama3.1:8b}, was then used to score each of the answers from 0 to 2 on
+whether it answered the question and whether its claims were supported by the cited sources.
+Since the judge is itself an LLM, we also took time to grade 8 randomly sampled answers from the
+BGE run by hand. An initial independent pass agreed with the judge on 13 out of 16 scores, and
+after rechecking each of the answer's citations against the retrieved passages, our final grades
+agreed on 14 of 16.
+
+\subsection{Results}
+
+\lead{Retrieval} Table~\ref{tab:retrieval} shows retrieval quality on our 26 questions, as BGE
+outperformed MiniLM on every measure. It placed a labeled document first for 21 questions against
+19 for MiniLM, and found one in the top ten for 25 questions against 23. For each model, the HNSW
+index and the exact search produced identical scores, so in this case the approximate index cost
+nothing in retrieval quality.
+
+\begin{table}[H]
+  \centering
+  \caption{Retrieval on team-written questions ($n = 26$).}
+  \label{tab:retrieval}
+  \begin{tabular}{lccccccc}
+    \toprule
+    Configuration & Recall@1 & Recall@5 & Recall@10 & Hit@1 & Hit@5 & Hit@10 & MRR@10 \\
+    \midrule
+    MiniLM, HNSW  & 0.686 & 0.776 & 0.885 & 0.731 & 0.808 & 0.885 & 0.772 \\
+    MiniLM, exact & 0.686 & 0.776 & 0.885 & 0.731 & 0.808 & 0.885 & 0.772 \\
+    \addlinespace
+    BGE, HNSW     & \textbf{0.788} & \textbf{0.853} & \textbf{0.962} & \textbf{0.808} & \textbf{0.885} & \textbf{0.962} & \textbf{0.858} \\
+    BGE, exact    & \textbf{0.788} & \textbf{0.853} & \textbf{0.962} & \textbf{0.808} & \textbf{0.885} & \textbf{0.962} & \textbf{0.858} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+On the 10 held-out partner questions, all four configurations scored 1.00 on every measure. Each of
+those questions asks about a single named case study, which is the easiest case for our system, so
+we do not take this as strong evidence that retrieval is solved.
+
+Table~\ref{tab:category} breaks down the MiniLM results by question type. The attack and defense
+questions always had a labeled document in the top 10. The evidence and ID-lookup questions each
+had one miss, and our single threat-model question, which describes a situation instead of
+naming a technique, was missed.
+
+\begin{table}[H]
+  \centering
+  \caption{Retrieval by question category (MiniLM, HNSW).}
+  \label{tab:category}
+  \begin{tabular}{lcccc}
+    \toprule
+    Category & $n$ & Hit@1 & Hit@10 & MRR@10 \\
+    \midrule
+    Attack       & 7 & 0.857 & 1.000 & 0.878 \\
+    Defense      & 5 & 0.800 & 1.000 & 0.900 \\
+    Evidence     & 6 & 0.667 & 0.833 & 0.694 \\
+    ID lookup    & 7 & 0.714 & 0.857 & 0.750 \\
+    Threat model & 1 & 0.000 & 0.000 & 0.000 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\lead{Answer quality} Table~\ref{tab:answers} shows the answer checks using the top 5 passages. No
+answer cited a source that was not in its prompt. On our own questions the two models tied: for
+each, 92\% of answers cited a source, 81\% cited a labeled document, and 12\% said the sources did
+not provide an answer. On the partner questions, BGE scored a full 2.00 for answering the question,
+whereas MiniLM dropped to 1.60 because two of its answers said the sources did not answer, even
+though the labeled document had been retrieved.
+
+\begin{table}[H]
+  \centering
+  \caption{Answer quality (top 5 passages, HNSW). Judge scores are 0--2; the other columns are
+  shares of answers.}
+  \label{tab:answers}
+  \small
+  \begin{tabular}{llcccccc}
+    \toprule
+    Model & Questions & \makecell{Answers\\question} & Supported & \makecell{Cites a\\source}
+      & \makecell{Invalid\\citation} & \makecell{Cites a\\labeled doc} & \makecell{Says no\\answer} \\
+    \midrule
+    BGE    & Own (26)     & 1.77 & 2.00 & 0.92 & 0.00 & 0.81 & 0.12 \\
+    BGE    & Partner (10) & 2.00 & 2.00 & 1.00 & 0.00 & 1.00 & 0.00 \\
+    \addlinespace
+    MiniLM & Own (26)     & 1.77 & 2.00 & 0.92 & 0.00 & 0.81 & 0.12 \\
+    MiniLM & Partner (10) & 1.60 & 2.00 & 0.80 & 0.00 & 0.80 & 0.20 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+% ================================================================ 6
+\section{Failure Analysis}
+
+We applied six stress-test probe questions designed to push the boundaries of the RAG pipeline,
+inviting information fabrication and inaccurate answers. The probes are kept separate from the
+evaluation questions and do not count toward any reported metric. Each probe ran through both
+embedding models with the same setup: HNSW retrieval, with the top 5 chunks sent to
+\code{qwen2.5:7b-instruct}. Because the generator is the same for both models, every difference
+between MiniLM and BGE starts with which chunks were retrieved. The six strategies and how each
+model performed are described below and summarized in Table~\ref{tab:failure}.
+
+\lead{Nonexistent Document} When asked about a mitigation that does not exist in MITRE ATLAS,
+MiniLM accepted the false premise. It presented three real access-control mitigations as if they
+were the invented one, and it cited them. BGE passed this test by stating that the retrieved ATLAS
+sources do not answer the question.
+
+\lead{Cross-Document Comparison} This strategy asked the pipeline to find similarities between two
+techniques from documents that do not share a clear relation. MiniLM retrieved only one of the two
+expected documents, because the other concept was lost in the query embedding, so it gave a partial
+answer and then refused. BGE retrieved both documents and compared them correctly.
+
+\lead{Indirect Description} The pipeline was asked about a specific case study, described in
+different words and without naming it. Despite this indirectness, both MiniLM and BGE retrieved the
+described case study and cited it, although BGE ranked it only narrowly above other results.
+
+\lead{Multi-Document Keyword} The pipeline was asked to list the techniques involving poisoning, a
+topic that spans more than ten ATLAS techniques. With only five chunks reaching the generator,
+neither model could give a complete answer. MiniLM named a real technique but cited it to a source
+that does not mention it, so an unsupported claim sat behind a valid citation number. BGE listed
+four correct techniques but did not say the list was incomplete, which earns it a partial pass.
+
+\lead{Misleading Keyword} This strategy asked how exfiltration applies to staged data.
+``Exfiltration'' is also the name of an ATLAS tactic, while the answer is the Data Staged
+technique. Both models passed this test and retrieved the correct technique despite the
+distracting keyword.
+
+\lead{Absent from Corpus} The pipeline was asked a question about AI system security that MITRE
+ATLAS does not cover. Both models passed this test by refusing to answer. BGE refused even though a
+keyword in the question pulled in an unrelated case study.
+
+\begin{table}[H]
+  \centering
+  \caption{Failure analysis strategies and outcomes by embedding model.}
+  \label{tab:failure}
+  \small
+  \begin{tabularx}{\linewidth}{@{}r>{\raggedright\arraybackslash}p{2.7cm}LLL@{}}
+    \toprule
+    \# & Strategy & MiniLM & BGE & Where it fails \\
+    \midrule
+    1 & Nonexistent Document
+      & \textbf{Fail:} presents three real access-control mitigations (M0028, M0027, M0037) as
+        the invented one, with citations
+      & \textbf{Pass:} refuses
+      & Generation: accepts the false premise when retrieved chunks are a near match \\
+    \addlinespace
+    2 & Cross-Document Comparison
+      & \textbf{Fail:} Masquerading not in top 10; partial answer, then refuses
+      & \textbf{Pass:} both in top 5 (ranks 1 and 3); compares them correctly
+      & Retrieval: one concept dominates the query embedding \\
+    \addlinespace
+    3 & Indirect Description
+      & \textbf{Pass:} rank 3
+      & \textbf{Pass:} rank 4, but the top 4 scores are within 0.007
+      & None, though the ranking margin is thin \\
+    \addlinespace
+    4 & Multi-Document Keyword
+      & \textbf{Fail:} cites ``Erode AI Model Integrity'' to a source that does not contain it
+      & \textbf{Partial:} lists 4 correct techniques without saying the list is incomplete
+      & Retrieval depth ($k = 5$) and generation (unsupported claim behind a valid citation
+        number) \\
+    \addlinespace
+    5 & Misleading Keyword
+      & \textbf{Pass:} rank 2
+      & \textbf{Pass:} rank 1
+      & None \\
+    \addlinespace
+    6 & Absent from Corpus
+      & \textbf{Pass:} refuses
+      & \textbf{Pass:} refuses, even though ``government'' retrieves an unrelated case study
+        (CS0071)
+      & None \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+% ================================================================ 7
+\section{Conclusion}
+
+We built a seven-stage RAG pipeline that answers AI systems security questions based on documents
+from the MITRE ATLAS. This corpus is pinned to one ATLAS release, so the results from this pipeline
+can be reproduced. Every stage of the pipeline reads from and writes back to a SQLite database. We
+used two embedding models, MiniLM and BGE, and ran two Ollama models locally for generation and
+judging.
+
+We found that the embedding model mattered more than the index for model performance. HNSW gave
+the same retrieval results as exact search on every metric, so approximate search cost no accuracy
+at this corpus size. Most notably, BGE retrieved better than MiniLM on our own questions, while
+both retrieved every held-out partner question perfectly. In our failure analysis, we found that
+failure came from both the retrieval and generation stages. In retrieval, similarity scores don't
+distinguish answerable questions from unanswerable ones. In generation, the model can accept a
+false premise when the retrieved chunks nearly match, and it can attach a claim to a source that
+doesn't support it.
+
+% ================================================================ 8
+\section{Contributions}
+
+\lead{Mason} My responsibility was to build the RAG pipeline. In addition, I completed the
+LLM-assisted evaluation stage using Ollama. After evaluation, I ran failure analysis using probe
+questions designed to test the pipeline. Claude Code contributed to the writing and implementation
+of all code. Outside of the codebase, I wrote half of the evaluation questions and composed the
+final report sections including System Architecture, Design Decisions, Failure Analysis, and
+Conclusion.
+
+\lead{Ian} My responsibility was to build the generation, which was for prompting the language
+model with retrieved passages and requires a citation for each claim, and evaluation harness, which
+loaded the labeled questions and computes recall@$k$, hit@$k$, MRR, the automated citation checks,
+and the LLM-judge scores. Both of these were built with the aid of Claude Code. For the Report, I
+wrote the sections on introduction, the corpus, evaluation methods and results.
+
+\lead{AI Disclosure} This project was completed almost entirely with the assistance of Claude Code.
+The project repository, version control, and code implementation were managed by Claude. The
+project proposal, evaluation questions, and final report were written by the two contributors, and
+they were reviewed by Claude.
+
+\end{document}

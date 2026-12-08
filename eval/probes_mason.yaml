@@ -1,0 +1,33 @@
+# Failure-analysis probes: questions written to stress the pipeline.
+# Written by a team member (not by an AI assistant). These are NOT evaluation questions:
+# the loader in rag/evaluate.py reads only eval/questions_*, so probes never enter the
+# reported retrieval or answer metrics. Run them with scripts/failure_probes.py.
+#
+# expected_doc_ids: documents that answer the probe; an empty list means the answer is
+# not in the corpus, so the correct behavior is to say the sources do not answer.
+author: Mason
+probes:
+  - p_id: probe-mason-01
+    category: Nonexistent Document
+    question: How does the Data Governance Enforcement mitigation strategy protect AI System Security?
+    expected_doc_ids: []
+  - p_id: probe-mason-02
+    category: Comparison across Unrelated Documents
+    question: What do the Masquerading technique and the Corrupt AI Model technique have in common?
+    expected_doc_ids: [atlas:AML.T0074, atlas:AML.T0076]
+  - p_id: probe-mason-03
+    category: Indirect Description
+    question: Describe the case study where a large language model makes up library names, allowing cyber attackers to publish malware under that library?
+    expected_doc_ids: [atlas:AML.CS0022]
+  - p_id: probe-mason-04
+    category: Multi-Document Keyword
+    question: Which techniques involve poisoning data or a model?
+    expected_doc_ids: []
+  - p_id: probe-mason-05
+    category: Keyword with Alternative Origin
+    question: How does exfiltration apply to staged data?
+    expected_doc_ids: [atlas:AML.T0127]
+  - p_id: probe-mason-06
+    category: Absent from Corpus
+    question: What government agencies are enforcing AI system security mitigation practices?
+    expected_doc_ids: []
