@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 326" width="760" height="326" font-family="'Times New Roman', Times, 'Nimbus Roman', serif" fill="#000">
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#000"/></marker></defs>
+<rect width="760" height="326" fill="#fff"/>
+<rect x="20" y="30" width="128" height="48" fill="#fff" stroke="#000" stroke-width="1.2"/><text x="84.0" y="59.0" text-anchor="middle" font-size="15">1. Ingestion</text>
+<rect x="218" y="30" width="128" height="48" fill="#fff" stroke="#000" stroke-width="1.2"/><text x="282.0" y="59.0" text-anchor="middle" font-size="15">2. Chunking</text>
+<rect x="416" y="30" width="128" height="48" fill="#fff" stroke="#000" stroke-width="1.2"/><text x="480.0" y="59.0" text-anchor="middle" font-size="15">3. Embedding</text>
+<rect x="614" y="30" width="128" height="48" fill="#fff" stroke="#000" stroke-width="1.2"/><text x="678.0" y="59.0" text-anchor="middle" font-size="15">4. Indexing</text>
+<rect x="614" y="160" width="128" height="48" fill="#fff" stroke="#000" stroke-width="1.2"/><text x="678.0" y="189.0" text-anchor="middle" font-size="15">5. Retrieval</text>
+<rect x="614" y="260" width="128" height="48" fill="#fff" stroke="#000" stroke-width="1.2"/><text x="678.0" y="289.0" text-anchor="middle" font-size="15">6. Generation</text>
+<rect x="218" y="160" width="128" height="148" fill="#fff" stroke="#000" stroke-width="1.2"/><text x="282.0" y="239.0" text-anchor="middle" font-size="15">7. Evaluation</text>
+<path d="M148,54.0 L218,54.0" fill="none" stroke="#000" stroke-width="1.1" marker-end="url(#arrow)"/><text x="183.0" y="46.0" text-anchor="middle" font-size="12" font-style="italic">documents</text>
+<path d="M346,54.0 L416,54.0" fill="none" stroke="#000" stroke-width="1.1" marker-end="url(#arrow)"/><text x="381.0" y="46.0" text-anchor="middle" font-size="12" font-style="italic">chunks</text>
+<path d="M544,54.0 L614,54.0" fill="none" stroke="#000" stroke-width="1.1" marker-end="url(#arrow)"/><text x="579.0" y="46.0" text-anchor="middle" font-size="12" font-style="italic">vectors</text>
+<path d="M678.0,78 L678.0,160" fill="none" stroke="#000" stroke-width="1.1" marker-end="url(#arrow)"/><text x="686.0" y="124" text-anchor="start" font-size="12" font-style="italic">index search</text>
+<path d="M678.0,208 L678.0,260" fill="none" stroke="#000" stroke-width="1.1" marker-end="url(#arrow)"/><text x="686.0" y="238" text-anchor="start" font-size="12" font-style="italic">top-5 chunks</text>
+<path d="M346,184.0 L614,184.0" fill="none" stroke="#000" stroke-width="1.1" marker-end="url(#arrow)"/><text x="480.0" y="176.0" text-anchor="middle" font-size="12" font-style="italic">questions</text>
+<path d="M614,284.0 L346,284.0" fill="none" stroke="#000" stroke-width="1.1" marker-end="url(#arrow)"/><text x="480.0" y="276.0" text-anchor="middle" font-size="12" font-style="italic">cited answers</text>
+</svg>
