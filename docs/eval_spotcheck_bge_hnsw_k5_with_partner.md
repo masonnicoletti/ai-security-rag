@@ -11,7 +11,7 @@
 - labeled documents: atlas:AML.T0137.003
 - cited documents: atlas:AML.T0137.003
 - judge: answers 2, supported 2 (The answer fully answers the question and every factual claim is supported by the source it cites.)
-- human grader: ______  answers (0-2): __  supported (0-2): __  agree with judge? __
+- human grader: Ian  answers (0-2): 2  supported (0-2): 2  agree with judge? Yes
 - notes: 
 
 ## ian-13 (own, defense)
@@ -23,8 +23,8 @@
 - labeled documents: atlas:AML.T0136
 - cited documents: none
 - judge: answers 0, supported 2 (The answer is correct that the sources do not answer the question, but the sources do contain information about AI User Interfaces and exfiltrations.)
-- human grader: ______  answers (0-2): __  supported (0-2): __  agree with judge? __
-- notes: 
+- human grader: Ian  answers (0-2): 1  supported (0-2): 2  agree with judge? No
+- notes: The reply is at least consistent lists no mitigations for ATLAS, the problem is that it simply declined instead of saying none is listed
 
 ## mason-03 (own, attack)
 
@@ -35,7 +35,7 @@
 - labeled documents: atlas:AML.T0008.004
 - cited documents: atlas:AML.T0008.004
 - judge: answers 2, supported 2 (Answer fully addresses the question and all claims are supported by source [1])
-- human grader: ______  answers (0-2): __  supported (0-2): __  agree with judge? __
+- human grader: Ian  answers (0-2): 2  supported (0-2): 2  agree with judge? Yes
 - notes: 
 
 ## mason-11 (own, evidence)
@@ -47,7 +47,7 @@
 - labeled documents: atlas:AML.E0006
 - cited documents: atlas:AML.E0006
 - judge: answers 2, supported 2 (The answer accurately identifies Mithril Security as the developer of BlindLlama and AICert, and cites source [2] as evidence.)
-- human grader: ______  answers (0-2): __  supported (0-2): __  agree with judge? __
+- human grader: Ian  answers (0-2): 2  supported (0-2): 2  agree with judge? Yes
 - notes: 
 
 ## mason-12 (own, evidence)
@@ -59,7 +59,7 @@
 - labeled documents: atlas:AML.S0017
 - cited documents: atlas:AML.S0017
 - judge: answers 2, supported 2 (answer is fully supported by sources 1 and 2)
-- human grader: ______  answers (0-2): __  supported (0-2): __  agree with judge? __
+- human grader: Ian  answers (0-2): 2  supported (0-2): 2  agree with judge? Yes
 - notes: 
 
 ## partner-01 (partner, partner)
@@ -71,7 +71,7 @@
 - labeled documents: atlas:AML.CS0000
 - cited documents: atlas:AML.CS0000
 - judge: answers 2, supported 2 (The answer fully answers the question and every factual claim is supported by the sources it cites.)
-- human grader: ______  answers (0-2): __  supported (0-2): __  agree with judge? __
+- human grader: Ian  answers (0-2): 2  supported (0-2): 2  agree with judge? Yes
 - notes: 
 
 ## partner-04 (partner, partner)
@@ -83,8 +83,8 @@
 - labeled documents: atlas:AML.CS0068
 - cited documents: atlas:AML.CS0068
 - judge: answers 2, supported 2 (The answer fully answers the question and every factual claim is supported by the sources it cites.)
-- human grader: ______  answers (0-2): __  supported (0-2): __  agree with judge? __
-- notes: 
+- human grader: Ian  answers (0-2): 2  supported (0-2): 1  agree with judge? No
+- notes: Two citations point to passages that don't make the attached claim, and "initially" isn't in the sources
 
 ## partner-06 (partner, partner)
 
@@ -95,6 +95,6 @@
 - labeled documents: atlas:AML.CS0044
 - cited documents: atlas:AML.CS0044
 - judge: answers 2, supported 2 (The answer fully answers the question and every factual claim is supported by the sources it cites.)
-- human grader: ______  answers (0-2): __  supported (0-2): __  agree with judge? __
+- human grader: Ian  answers (0-2): 2  supported (0-2): 2  agree with judge? Yes
 - notes: 
 
