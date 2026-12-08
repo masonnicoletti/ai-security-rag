@@ -231,7 +231,8 @@ not provide an endpoint, and the project may not use paid APIs. We therefore run
 models locally with Ollama, which serves the same API at `http://localhost:11434/v1`. Answers come
 from `qwen2.5:7b-instruct`, a 7.6-billion-parameter model (4.7 GB, 4-bit `Q4_K_M` quantization) that follows
 instructions and citation formats well for its size. It runs on a laptop (Apple M2 Max, 32 GB),
-taking about 7 seconds per answer. Because only the configuration names the server, the code would
+taking 5.2 seconds per answer on average (8.4 seconds at most) over our 26 evaluation questions
+([docs/eval_answers_minilm_hnsw_k5.jsonl](eval_answers_minilm_hnsw_k5.jsonl)). Because only the configuration names the server, the code would
 run unchanged against a course or cloud endpoint. Requests are sent at temperature 0, so repeated
 runs are as comparable as the server allows.
 
