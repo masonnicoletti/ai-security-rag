@@ -293,3 +293,68 @@ def test_with_retries_retries_then_gives_up():
     assert ev.with_retries(flaky, attempts=3, wait_s=0)([]) == "ok" and len(calls) == 3
     with pytest.raises(RuntimeError):
         ev.with_retries(lambda m: (_ for _ in ()).throw(RuntimeError("down")), attempts=2, wait_s=0)([])
+
+
+def test_separate_judge_model_grades_the_answers():
+    """With judge_llm given, answers come from `llm` and every grade from `judge_llm`."""
+    answer_calls, judge_calls = [], []
+
+    def answerer(messages):
+        assert messages[0]["content"] != ev.JUDGE_SYSTEM, "the answer model was asked to judge"
+        answer_calls.append(1)
+        return fake_llm(messages)
+
+    def judge(messages):
+        assert messages[0]["content"] == ev.JUDGE_SYSTEM, "the judge was asked to answer"
+        judge_calls.append(1)
+        return '{"answers_question": 1, "supported": 2, "notes": "judge"}'
+
+    rows = ev.run_answers(FakeSearcher(RANKINGS), QUESTIONS, k=3, mode="hnsw",
+                          llm=answerer, judge_llm=judge)
+    assert len(answer_calls) == len(judge_calls) == len(QUESTIONS)
+    assert all(r["judge"]["notes"] == "judge" for r in rows)
+
+    report = ev.answers_report(rows, "t", judged=True,
+                               models={"answers": "`qwen`", "judge": "`llama` (digest abc)"})
+    assert "- answers model: `qwen`" in report and "- judge model: `llama` (digest abc)" in report
+
+
+def test_judge_settings_swap_only_the_model(monkeypatch):
+    monkeypatch.setenv("LLM_BASE_URL", "http://localhost:11434/v1")
+    monkeypatch.setenv("LLM_API_KEY", "k")
+    monkeypatch.setenv("LLM_MODEL", "qwen")
+    assert ev.judge_settings("llama") == {"base_url": "http://localhost:11434/v1",
+                                          "api_key": "k", "model": "llama"}
+    assert ev.judge_settings(None)["model"] == "qwen"
+    monkeypatch.delenv("LLM_BASE_URL")
+    assert ev.judge_settings("llama") is None
+
+
+def test_model_digest_reads_ollama_tags_and_fails_quietly(monkeypatch):
+    seen = []
+
+    class Response:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def read(self):
+            return json.dumps({"models": [{"name": "llama3.1:8b", "digest": "46e0c10c039e1234"}]}).encode()
+
+    def fake_urlopen(url, timeout):
+        seen.append(url)
+        return Response()
+
+    monkeypatch.setattr(ev.urllib.request, "urlopen", fake_urlopen)
+    for base in ("http://localhost:11434/v1", "http://localhost:11434/v1/chat/completions",
+                 "http://localhost:11434/"):
+        assert ev.model_digest(base, "llama3.1:8b") == "46e0c10c039e"
+    assert set(seen) == {"http://localhost:11434/api/tags"}
+    assert ev.model_digest("http://localhost:11434/v1", "not-pulled") is None
+
+    def down(url, timeout):
+        raise ev.urllib.error.URLError("refused")
+    monkeypatch.setattr(ev.urllib.request, "urlopen", down)
+    assert ev.model_digest("http://localhost:11434/v1", "llama3.1:8b") is None

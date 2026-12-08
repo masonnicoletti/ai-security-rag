@@ -11,7 +11,7 @@ Run:
                                    [-k 1 3 5 10] [--with-partner]
       -> docs/eval_retrieval.md   (one row per configuration)
   python -m rag.evaluate answers [--model minilm] [--mode hnsw] [-k 5]
-                                 [--no-judge] [--sample 8] [--with-partner]
+                                 [--no-judge] [--judge-model NAME] [--sample 8] [--with-partner]
       -> docs/eval_answers_<config>.jsonl / .md and docs/eval_spotcheck_<config>.md
 
 Retrieval metrics (document level, because labels are document level)
@@ -28,6 +28,9 @@ Answer quality
   it cite a labeled document) and, unless --no-judge, two 0-2 scores from an
   LLM judge. Because the judge is itself a model, a seeded random sample is
   written to a spot-check sheet for a team member to grade by hand.
+  The judge can be a different model on the same endpoint (--judge-model or
+  $LLM_JUDGE_MODEL), so no model grades its own answers. The report names both
+  models, with their digests when the server is Ollama.
 
 Partner questions (q_type 'partner') are a held-out set. They are left out of
 every run unless --with-partner is given, so day-to-day tuning never sees them.
@@ -37,10 +40,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import random
 import re
 import sqlite3
 import time
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 import yaml
@@ -403,16 +409,21 @@ def with_retries(llm, attempts: int = 3, wait_s: float = 2.0):
 
 
 def run_answers(searcher, questions: list[dict], k: int, mode: str,
-                llm=None, judge: bool = True) -> list[dict]:
-    """Generate (and optionally judge) an answer for every question."""
+                llm=None, judge: bool = True, judge_llm=None) -> list[dict]:
+    """Generate (and optionally judge) an answer for every question.
+
+    `judge_llm` grades the answers; it defaults to `llm`. Passing a different
+    model keeps a model from grading its own answers.
+    """
     llm = llm or generate.call_llm
+    judge_llm = judge_llm or llm
     rows = []
     for i, q in enumerate(questions, start=1):
         result = generate.answer_question(q["question"], searcher, k, mode, llm=llm)
         judgement = None
         if judge:
-            judgement = parse_judge(llm(build_judge_messages(q["question"], result["hits"],
-                                                             result["answer"])))
+            judgement = parse_judge(judge_llm(build_judge_messages(q["question"], result["hits"],
+                                                                   result["answer"])))
         rows.append(answer_row(q, result, judgement))
         print(f"  [{i}/{len(questions)}] {q['q_id']}")
     return rows
@@ -427,12 +438,48 @@ def _judge_mean(rows: list[dict], key: str) -> str:
     return f"{sum(scored) / len(scored):.2f}" if scored else "-"
 
 
-def answers_report(rows: list[dict], tag: str, judged: bool) -> str:
+def judge_settings(judge_model: str | None) -> dict | None:
+    """Endpoint settings for the judge: the answer endpoint, with the judge's
+    model name if one is given. None when no endpoint is configured."""
+    settings = generate.llm_settings()
+    if settings is None:
+        return None
+    return {**settings, "model": judge_model} if judge_model else settings
+
+
+def model_digest(base_url: str, model: str, timeout: float = 5.0) -> str | None:
+    """The model's version digest, if the server is Ollama (GET /api/tags).
+
+    The OpenAI-compatible API names a model but not its version; Ollama's own
+    API also gives a digest, so a rerun can confirm it used the same weights.
+    Any other server, or any error, gives None.
+    """
+    root = re.sub(r"/(v1/?)?(chat/completions)?/?$", "", base_url.rstrip("/"))
+    try:
+        with urllib.request.urlopen(f"{root}/api/tags", timeout=timeout) as response:
+            tags = json.load(response).get("models", [])
+    except (urllib.error.URLError, OSError, ValueError, AttributeError):
+        return None
+    for tag in tags:
+        if model in (tag.get("name"), tag.get("model")) and tag.get("digest"):
+            return str(tag["digest"])[:12]
+    return None
+
+
+def describe_model(settings: dict) -> str:
+    digest = model_digest(settings["base_url"], settings["model"])
+    return f"`{settings['model']}`" + (f" (digest {digest})" if digest else "")
+
+
+def answers_report(rows: list[dict], tag: str, judged: bool,
+                   models: dict[str, str] | None = None) -> str:
+    """`models` maps a role ('answers', 'judge') to a model description."""
     groups = [g for g in ("own", "partner") if any(r["group"] == g for r in rows)]
     lines = [
         f"# Answer quality: {tag}", "",
         f"- corpus: ATLAS {config.ATLAS_RELEASE}; chunk config `{config.CHUNK_CONFIG}`; "
         f"{len(rows)} questions",
+        *(f"- {role} model: {name}" for role, name in (models or {}).items()),
         "- automatic checks: share of answers that cite a source, cite a source that was not "
         "in the prompt, cite a labeled document, or say the sources do not answer",
         "- judge scores are 0-2 from an LLM judge (rubric in rag/evaluate.py); spot-check them "
@@ -488,25 +535,38 @@ def spotcheck_sheet(rows: list[dict], tag: str, sample: int, seed: int = 0) -> s
 
 
 def evaluate_answers(model: str, mode: str, k: int, judge: bool, sample: int,
-                     with_partner: bool) -> list[Path]:
-    if generate.llm_settings() is None:
+                     with_partner: bool, judge_model: str | None = None) -> list[Path]:
+    answer_settings = generate.llm_settings()
+    if answer_settings is None:
         raise SystemExit("LLM_BASE_URL is not set; answer evaluation needs the course endpoint "
                          "or a local OpenAI-compatible server")
+    if not answer_settings["model"]:
+        raise SystemExit("LLM_MODEL is not set")
+    grader_settings = judge_settings(judge_model)
+    models = {"answers": describe_model(answer_settings)}
+    if judge:
+        models["judge"] = describe_model(grader_settings)
+        if grader_settings["model"] == answer_settings["model"]:
+            models["judge"] += " (same model as the answers: it grades its own output)"
     from rag.search import Searcher   # imported here: it loads torch and faiss
     conn = connect()
     questions = read_questions(conn, with_partner)
     searcher = Searcher(model, conn=conn)
     tag = f"{searcher.model_short}_{mode}_k{k}"
-    print(f"answering {len(questions)} questions ({tag})")
+    print(f"answering {len(questions)} questions ({tag}); " + "; ".join(
+        f"{role}: {name}" for role, name in models.items()))
     try:
-        rows = run_answers(searcher, questions, k, mode,
-                           llm=with_retries(generate.call_llm), judge=judge)
+        rows = run_answers(
+            searcher, questions, k, mode,
+            llm=with_retries(lambda m: generate.call_llm(m, settings=answer_settings)),
+            judge=judge,
+            judge_llm=with_retries(lambda m: generate.call_llm(m, settings=grader_settings)))
     except RuntimeError as e:
         raise SystemExit(f"answer evaluation stopped: {e}")
     DOCS_DIR.mkdir(exist_ok=True)
     outputs = {DOCS_DIR / f"eval_answers_{tag}.jsonl":
                    "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows),
-               DOCS_DIR / f"eval_answers_{tag}.md": answers_report(rows, tag, judge),
+               DOCS_DIR / f"eval_answers_{tag}.md": answers_report(rows, tag, judge, models),
                DOCS_DIR / f"eval_spotcheck_{tag}.md": spotcheck_sheet(rows, tag, sample)}
     for path, text in outputs.items():
         path.write_text(text, encoding="utf-8")
@@ -535,6 +595,9 @@ def main() -> None:
     a.add_argument("--mode", choices=["hnsw", "exact"], default="hnsw")
     a.add_argument("-k", type=int, default=generate.DEFAULT_K)
     a.add_argument("--no-judge", action="store_true", help="skip the LLM judge")
+    a.add_argument("--judge-model", default=os.environ.get("LLM_JUDGE_MODEL", "").strip() or None,
+                   help="model that grades the answers, on the same endpoint "
+                        "(default: $LLM_JUDGE_MODEL, else the answer model $LLM_MODEL)")
     a.add_argument("--sample", type=int, default=8, help="answers on the spot-check sheet")
     a.add_argument("--with-partner", action="store_true",
                    help="include the held-out partner questions (final runs only)")
@@ -559,7 +622,7 @@ def main() -> None:
         print(f"wrote {out.relative_to(config.ROOT)}")
     else:
         for path in evaluate_answers(args.model, args.mode, args.k, not args.no_judge,
-                                     args.sample, args.with_partner):
+                                     args.sample, args.with_partner, args.judge_model):
             print(f"wrote {path.relative_to(config.ROOT)}")
 
 
